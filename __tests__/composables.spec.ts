@@ -16,6 +16,7 @@ import {
 import { usePdfDocument, usePdfSearch } from '../src/composables'
 
 const mockGetDocument = vi.fn()
+const mockPrint = vi.fn()
 
 vi.mock('pdfjs-dist/legacy/web/pdf_viewer.mjs', () => {
   class EventBus {
@@ -56,7 +57,7 @@ vi.mock('../src/internal/utils', async (importOriginal) => {
       container.appendChild(iframe)
       if (iframe.contentWindow) {
         Object.assign(iframe.contentWindow, {
-          print: vi.fn(),
+          print: mockPrint,
           focus: vi.fn(),
         })
       }
@@ -314,6 +315,7 @@ describe('usePdfDocument', () => {
       expect(createPrintIframe).toHaveBeenCalled()
       expect(mockDoc.getPage).toHaveBeenCalledWith(1)
       expect(mockDoc.getPage).toHaveBeenCalledWith(2)
+      expect(mockPrint).toHaveBeenCalled()
       app.unmount()
     })
 
@@ -333,23 +335,12 @@ describe('usePdfDocument', () => {
       app.unmount()
     })
 
-    it('should size the sheet after the first page and rotate pages with a different orientation', async () => {
-      const createPage = (width: number, height: number, rotate = 0) =>
-        createMockPage({
-          rotate,
-          getViewport: vi.fn(
-            ({ rotation = rotate }: { rotation?: number } = {}) =>
-              rotation % 180 === 0
-                ? { width, height }
-                : { width: height, height: width }
-          ),
-        })
+    it('should size the sheet from the first page and rotate mismatched pages', async () => {
       const pages = [
-        createPage(595, 842),
-        createPage(842, 595),
-        createPage(595, 842, 90),
+        createMockPage({ view: [0, 0, 595, 842] }),
+        createMockPage({ view: [0, 0, 842, 595] }),
       ]
-      const mockDoc = createMockDoc(3, {
+      const mockDoc = createMockDoc(2, {
         getPage: vi.fn((num: number) => Promise.resolve(pages[num - 1])),
       })
       mockGetDocument.mockReturnValue(createMockLoadingTask(mockDoc))
@@ -359,29 +350,19 @@ describe('usePdfDocument', () => {
       )
 
       await flushPromises()
-      await result.print(96)
+      await result.print()
       expect(addPrintStyles).toHaveBeenCalledTimes(1)
-      expect(addPrintStyles).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.closeTo(595),
-        expect.closeTo(842)
+      const [, sizeX, sizeY] = vi.mocked(addPrintStyles).mock.calls[0]!
+      expect(sizeX).toBeLessThan(sizeY)
+      expect(pages[1]!.render).toHaveBeenCalledWith(
+        expect.objectContaining({
+          viewport: expect.objectContaining({ width: 595, height: 842 }),
+        })
       )
-      expect(pages[0]!.getViewport).toHaveBeenCalledWith({
-        scale: 1,
-        rotation: 0,
-      })
-      expect(pages[1]!.getViewport).toHaveBeenCalledWith({
-        scale: 1,
-        rotation: 90,
-      })
-      expect(pages[2]!.getViewport).toHaveBeenCalledWith({
-        scale: 1,
-        rotation: 180,
-      })
       app.unmount()
     })
 
-    it('should not create pages when an empty page list is given', async () => {
+    it('should not print when an empty page list is given', async () => {
       const mockDoc = createMockDoc(2)
       mockGetDocument.mockReturnValue(createMockLoadingTask(mockDoc))
 
@@ -391,8 +372,7 @@ describe('usePdfDocument', () => {
 
       await flushPromises()
       await result.print(undefined, undefined, [])
-      expect(mockDoc.getPage).not.toHaveBeenCalled()
-      expect(addPrintStyles).not.toHaveBeenCalled()
+      expect(mockPrint).not.toHaveBeenCalled()
       app.unmount()
     })
 

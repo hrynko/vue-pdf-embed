@@ -1,25 +1,44 @@
 import { vi } from 'vitest'
 
-export const createMockPage = (overrides?: Record<string, unknown>) => ({
-  view: [0, 0, 595, 842],
-  rotate: 0,
-  getAnnotations: vi.fn(() => Promise.resolve([])),
-  getTextContent: vi.fn(() => Promise.resolve({ items: [] })),
-  getViewport: vi.fn(({ scale = 1 } = {}) => ({
-    width: 595 * scale,
-    height: 842 * scale,
-    scale,
-    clone: vi.fn(
-      ({ scale: newScale }: { scale?: number; dontFlip?: boolean } = {}) => ({
-        width: 595 * (newScale ?? scale),
-        height: 842 * (newScale ?? scale),
-        scale: newScale ?? scale,
-      })
+export const createMockPage = (overrides: Record<string, unknown> = {}) => {
+  const view = (overrides.view ?? [0, 0, 595, 842]) as number[]
+  const rotate = (overrides.rotate ?? 0) as number
+  const viewWidth = view[2]! - view[0]!
+  const viewHeight = view[3]! - view[1]!
+  return {
+    view,
+    rotate,
+    getAnnotations: vi.fn(() => Promise.resolve([])),
+    getTextContent: vi.fn(() => Promise.resolve({ items: [] })),
+    getViewport: vi.fn(
+      ({
+        scale = 1,
+        rotation = rotate,
+      }: { scale?: number; rotation?: number } = {}) => {
+        const [width, height] =
+          rotation % 180 === 0
+            ? [viewWidth, viewHeight]
+            : [viewHeight, viewWidth]
+        return {
+          width: width * scale,
+          height: height * scale,
+          scale,
+          clone: vi.fn(
+            ({
+              scale: newScale,
+            }: { scale?: number; dontFlip?: boolean } = {}) => ({
+              width: width * (newScale ?? scale),
+              height: height * (newScale ?? scale),
+              scale: newScale ?? scale,
+            })
+          ),
+        }
+      }
     ),
-  })),
-  render: vi.fn(() => ({ promise: Promise.resolve() })),
-  ...overrides,
-})
+    render: vi.fn(() => ({ promise: Promise.resolve() })),
+    ...overrides,
+  }
+}
 
 export const createMockDoc = (
   numPages = 3,

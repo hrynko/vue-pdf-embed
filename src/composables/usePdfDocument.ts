@@ -170,7 +170,6 @@ export function usePdfDocument({
         return
       }
 
-      // The first page defines the sheet size (CSS supports only one @page size)
       const firstPage = await doc.value.getPage(pageNums[0]!)
       const firstViewport = firstPage.getViewport({ scale: 1 })
       const isFirstPagePortrait = firstViewport.width <= firstViewport.height

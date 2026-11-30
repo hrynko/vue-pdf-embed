@@ -7,9 +7,6 @@ export function addPrintStyles(
   sizeY: number
 ) {
   const style = iframe.contentWindow!.document.createElement('style')
-  // Pages are scaled down to fit inside the sheet in both dimensions, so a page
-  // whose size or aspect ratio differs from the first page cannot overflow onto
-  // an extra sheet. The 6mm subtracted from the height matches the @page margins.
   style.textContent = `
     @page {
       margin: 3mm;
@@ -35,19 +32,6 @@ export function addPrintStyles(
   `
   iframe.contentWindow!.document.head.appendChild(style)
   iframe.contentWindow!.document.body.style.width = '100%'
-}
-
-// @internal
-export function getPrintRotation(
-  page: PDFPageProxy,
-  isFirstPagePortrait: boolean
-) {
-  // Like the PDF.js viewer, rotate pages whose orientation differs from the
-  // first page, so they use the whole sheet instead of being squeezed into it.
-  const { width, height } = page.getViewport({ scale: 1 })
-  return width <= height === isFirstPagePortrait
-    ? page.rotate
-    : (page.rotate + 90) % 360
 }
 
 // @internal
@@ -92,6 +76,17 @@ export function emptyElement(el?: HTMLElement | null) {
   while (el?.firstChild) {
     el.removeChild(el.firstChild)
   }
+}
+
+// @internal
+export function getPrintRotation(
+  page: PDFPageProxy,
+  isFirstPagePortrait: boolean
+) {
+  const { width, height } = page.getViewport({ scale: 1 })
+  return width <= height === isFirstPagePortrait
+    ? page.rotate
+    : (page.rotate + 270) % 360
 }
 
 // @internal
