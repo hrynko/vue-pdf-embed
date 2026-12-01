@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 
 // @internal
 export function addPrintStyles(
@@ -16,7 +16,10 @@ export function addPrintStyles(
       margin: 0;
     }
     canvas {
-      width: 100%;
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      max-height: calc(${sizeY}pt - 6mm);
       page-break-before: avoid;
       break-before: avoid;
       page-break-inside: avoid;
@@ -73,6 +76,17 @@ export function emptyElement(el?: HTMLElement | null) {
   while (el?.firstChild) {
     el.removeChild(el.firstChild)
   }
+}
+
+// @internal
+export function getPrintRotation(
+  page: PDFPageProxy,
+  isFirstPagePortrait: boolean
+) {
+  const { width, height } = page.getViewport({ scale: 1 })
+  return width <= height === isFirstPagePortrait
+    ? page.rotate
+    : (page.rotate + 270) % 360
 }
 
 // @internal

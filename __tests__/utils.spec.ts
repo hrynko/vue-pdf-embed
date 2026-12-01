@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PDFPageProxy } from 'pdfjs-dist'
 
+import { createMockPage } from './mocks/pdfjs'
 import {
   addPrintStyles,
   createPrintIframe,
   downloadPdf,
   emptyElement,
+  getPrintRotation,
   isDocument,
   releaseCanvas,
   releaseChildCanvases,
@@ -103,6 +106,32 @@ describe('emptyElement', () => {
 
     emptyElement(el)
     expect(el.childNodes.length).toBe(0)
+  })
+})
+
+describe('getPrintRotation', () => {
+  const createPage = (width: number, height: number, rotate = 0) =>
+    createMockPage({
+      view: [0, 0, width, height],
+      rotate,
+    }) as unknown as PDFPageProxy
+
+  it('should keep the page rotation when orientation matches the first page', () => {
+    expect(getPrintRotation(createPage(595, 842), true)).toBe(0)
+    expect(getPrintRotation(createPage(842, 595), false)).toBe(0)
+  })
+
+  it('should rotate pages whose orientation differs from the first page', () => {
+    expect(getPrintRotation(createPage(842, 595), true)).toBe(270)
+    expect(getPrintRotation(createPage(595, 842), false)).toBe(270)
+  })
+
+  it("should respect the page's own /Rotate", () => {
+    const portraitRotated90 = createPage(595, 842, 90)
+    const portraitRotated270 = createPage(595, 842, 270)
+    expect(getPrintRotation(portraitRotated90, true)).toBe(0)
+    expect(getPrintRotation(portraitRotated90, false)).toBe(90)
+    expect(getPrintRotation(portraitRotated270, true)).toBe(180)
   })
 })
 
